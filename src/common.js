@@ -227,12 +227,18 @@ export function seatedFigure(h, mat, { polos = false, veil = false, hands = null
   const box = (w, hh, d, x, y, z, m) => { const o = add(new THREE.BoxGeometry(w * h, hh * h, d * h), m); o.position.set(x * h, y * h, z * h); return o; };
   // plinth and throne
   if (plinth) box(0.66, 0.05, 0.66, 0, 0.025, 0.02, throneMat);
-  if (light) { // a light chair: a seat on four turned legs
-    box(0.46, 0.05, 0.42, 0, 0.42, -0.06, throneMat);
-    for (const [x, z] of [[-0.2, -0.24], [0.2, -0.24], [-0.2, 0.12], [0.2, 0.12]]) {
-      const leg = add(new THREE.CylinderGeometry(0.025 * h, 0.018 * h, 0.4 * h, 8), throneMat);
-      leg.position.set(x * h, 0.2 * h, z * h);
+  if (light) { // a throne hidden under the robe: the cloth falls in folds all round to the base
+    box(0.44, 0.06, 0.4, 0, 0.42, -0.07, throneMat);
+    const skirt = add(new THREE.LatheGeometry(
+      [[0.0, 0], [0.25, 0], [0.24, 0.04], [0.22, 0.25], [0.2, 0.44], [0.0, 0.46]].map(([x, y]) => new THREE.Vector2(x * h, y * h)), 32));
+    skirt.scale.z = 0.95;
+    skirt.position.set(0, 0, -0.02 * h);
+    const sp = skirt.geometry.attributes.position;
+    for (let i = 0; i < sp.count; i++) { // vertical folds
+      const x = sp.getX(i), z = sp.getZ(i), k = 1 + 0.035 * Math.sin(Math.atan2(z, x) * 14);
+      sp.setX(i, x * k); sp.setZ(i, z * k);
     }
+    skirt.geometry.computeVertexNormals();
   } else box(0.58, 0.44, 0.46, 0, 0.27, -0.05, throneMat);
   const bw = light ? 0.22 : 0.3;
   const back = new THREE.Shape();

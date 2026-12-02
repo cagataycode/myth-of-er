@@ -9,7 +9,7 @@ import { BEMA, ER_POS, PORTAL, PRIVATE_POS, RIM_Y, TYRANNY_POS, WALK, createCosm
 import { ER_HEAD, createEarth } from "./earth.js";
 import { RIVER_Z, THUNDER_P, createLethe, heatAt } from "./lethe.js";
 import { JUDGES, OPENINGS, createMeadow } from "./meadow.js";
-import { BEATS, CHAPTERS, chapterAt } from "./story.js";
+import { BEATS, CHAPTERS, SOURCE, chapterAt } from "./story.js";
 import { clamp, lerp, ramp, smooth } from "./util.js";
 
 const $ = (id) => document.getElementById(id);
@@ -112,10 +112,10 @@ const PATHS = {
     [0.478, V(9, RIM_Y + 2.5, 15.6), V(0, RIM_Y - 1.5, 0)],
     [0.505, V(7.5, RIM_Y + 3, 17.5), V(0, RIM_Y - 3.5, -2)],
     // 617c: the Fates round about, their hands on the rims
-    [0.53, V(13, RIM_Y + 7, 25), V(0, RIM_Y - 4, 0)],
+    [0.53, V(8, RIM_Y + 8, 29), V(0, RIM_Y - 3, 0)],
     [0.553, V(-12, RIM_Y + 3, 15), V(-3, RIM_Y - 1, 2)],
     // 617d-e: the prophet on his platform before Lachesis; the lots
-    [0.583, V(8.5, 4.2, 25), BEMA.clone().add(V(-1, 3.4, 0))],
+    [0.583, V(11, 2.6, 25.5), V(3.6, 4.6, 13)],
     [0.612, V(-1, 6.5, 44), BEMA.clone().add(V(0, 3.5, 0))],
     [0.634, ER_POS.clone().add(V(-3, 5.5, 8)), ER_POS.clone().add(V(0, 0, -1.5))],
     // 618a-620d: the patterns of lives on the ground
@@ -159,7 +159,18 @@ const titleEl = beatsEl.querySelector(".title-card");
 const beatEls = BEATS.map((b) => {
   if (b.kind === "title") return titleEl;
   const el = document.createElement("section");
-  el.className = "beat";
+  el.className = b.text?.length > 220 ? "beat long" : "beat";
+  if (b.kind === "credits") { // the closing reference, as in the Allegory
+    el.classList.add("credits");
+    for (const [cls, line] of [["work", SOURCE.work], ["translation", SOURCE.translation], ["text-source", SOURCE.text]]) {
+      const t = document.createElement("p");
+      t.className = cls;
+      t.textContent = line;
+      el.append(t);
+    }
+    beatsEl.append(el);
+    return el;
+  }
   const t = document.createElement("p");
   t.className = "text";
   t.textContent = b.text;
@@ -201,12 +212,16 @@ const audio = createAudio();
 const btnSound = $("btn-sound"), btnAuto = $("btn-auto");
 /* ---------- narration: one recorded clip per passage, if they have been rendered ---------- */
 const narration = { clips: {}, playing: null, beat: -1 };
-fetch("audio/narration/manifest.json").then((r) => (r.ok ? r.json() : null)).then((m) => {
+fetch("audio/narration/manifest.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).then((m) => {
   if (!m) return;
   for (const [i, file] of Object.entries(m.beats)) {
-    const el = new Audio(`audio/narration/${file}`);
+    // the version busts the cache whenever the narration is re-recorded
+    const el = new Audio(`audio/narration/${file}${m.version ? `?v=${encodeURIComponent(m.version)}` : ""}`);
     el.preload = "auto";
-    el.addEventListener("ended", () => { if (narration.playing === el) { narration.playing = null; audio.duck(false); } });
+    const release = () => { if (narration.playing === el) { narration.playing = null; audio.duck(false); } };
+    el.addEventListener("ended", release);
+    el.addEventListener("error", release);
+    el.addEventListener("timeupdate", () => { narration.moved = performance.now(); });
     narration.clips[i] = el;
   }
 }).catch(() => {});
@@ -224,7 +239,7 @@ function updateNarration() {
   const el = narration.clips[i];
   if (!el || !audio.on) return;
   el.currentTime = 0;
-  el.play().then(() => { narration.playing = el; audio.duck(true); }).catch(() => {});
+  el.play().then(() => { narration.playing = el; narration.moved = performance.now(); audio.duck(true); }).catch(() => {});
 }
 
 async function setSound(want) {
@@ -255,6 +270,8 @@ addEventListener("keydown", (e) => {
 });
 function stepAuto(dt) {
   // hold before a passage fades while its narration is still being spoken
+  // a clip that has stopped advancing (a broken or stalled file) no longer holds the page
+  if (narration.playing && performance.now() - narration.moved > 4000) stopNarration();
   const cur = narration.playing ? BEATS[narration.beat] : null;
   if (cur && autoP > cur.to - 0.009 && autoP < cur.to + 0.02) {
     autoP = cur.to - 0.009; // wait for the voice (even if it started late), with the text still showing
@@ -327,7 +344,9 @@ function frame(now) {
     const el = beatEls[i];
     el.style.opacity = o.toFixed(3);
     el.style.visibility = o > 0.001 ? "visible" : "hidden";
-    if (b.kind !== "title") el.style.transform = `translate(-50%, ${((1 - o) * 10).toFixed(1)}px)`;
+    const rise = ((1 - o) * 10).toFixed(1);
+    if (b.kind === "credits") el.style.transform = `translate(-50%, calc(-50% + ${rise}px))`;
+    else if (b.kind !== "title") el.style.transform = `translate(-50%, ${rise}px)`;
   });
   const ch = chapterAt(p);
   if (ch !== currentChapter) {

@@ -130,7 +130,7 @@ async function all(apiKey, name, only) {
   if (!preset) throw new Error(`Unknown preset "${name}". One of: ${Object.keys(PRESETS).join(", ")}`);
   const dir = join(ROOT, "audio", "narration");
   await mkdir(dir, { recursive: true });
-  const manifest = { preset: name, voice: preset.label, model: preset.model, beats: {} };
+  const manifest = { preset: name, voice: preset.label, model: preset.model, version: new Date().toISOString(), beats: {} };
   for (const [k, b] of NARRATED.entries()) {
     const file = `${String(b.i).padStart(2, "0")}.mp3`;
     manifest.beats[b.i] = file;

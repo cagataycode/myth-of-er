@@ -6,7 +6,7 @@
 // same ground: the prophet's platform, the lots, the patterns of lives, and
 // the procession past the Fates and beneath Necessity's throne.
 import * as THREE from "three";
-import { clayPlaque, figurines, glowPoints, glowSprite, robedFigure, seatedFigure, sirenFigure, stone } from "./common.js";
+import { clayPlaque, figurineGeometry, figurines, glowPoints, glowSprite, seatedFigure, sirenFigure, stone } from "./common.js";
 import { clamp, fbm, rand, ramp } from "./util.js";
 
 /*
@@ -52,7 +52,7 @@ const LAP_Y = 0.585 * NEC_H;           // the top of her knees
 export const RIM_Y = LAP_Y + 0.5 * OUTER * S + 0.2; // the whorl rests just above her lap
 const HOOK_Y = 31;
 const COLUMN_R = 1.2;
-const FATE_H = 12, PED_H = 4, PED_R = 3, FATE_D = 8.8;
+const FATE_H = 12, PED_H = 5.5, PED_R = 3, FATE_D = 8.8;
 
 export const BEMA = new THREE.Vector3(4.6, 0, 15.6);
 const BEMA_H = 3;
@@ -72,7 +72,7 @@ const NAMED = [
   ["A Lion", 3, 18.4, 2],             // Ajax
   ["An Eagle", 6, 20.5, 3],           // Agamemnon
   ["An Athlete's\nHonours", -9, 18.4, 4], // Atalanta
-  ["An Ape", 9, 22.6, 5],             // Thersites
+  ["A Monkey", 9, 22.6, 5],           // Thersites
 ];
 const GENERIC = [
   "A Tyranny\nEnding in Exile", "A Tyranny\nEnding in Beggary", "Beauty", "Strength", "Noble Birth", "Wealth",
@@ -310,9 +310,15 @@ export function createCosmos() {
     garland.rotation.x = Math.PI / 2;
     garland.position.set(0, 1.07 * H, -0.05 * H);
     statue.add(garland);
-    const ped = new THREE.Mesh(new THREE.CylinderGeometry(PED_R, PED_R * 1.08, PED_H, 28), pedMat);
-    ped.position.set(0, -PED_H / 2, 0);
-    ped.castShadow = ped.receiveShadow = true;
+    const ped = new THREE.Group(); // a drum with a moulded base and cap
+    for (const [r0, r1, hh, y] of [[PED_R * 1.12, PED_R * 1.16, 0.35, 0.175], [PED_R * 1.04, PED_R * 1.12, 0.2, 0.45],
+      [PED_R * 0.92, PED_R * 0.96, PED_H - 1.25, 0.55 + (PED_H - 1.25) / 2], [PED_R * 1.06, PED_R * 0.94, 0.2, PED_H - 0.6],
+      [PED_R * 1.1, PED_R * 1.1, 0.4, PED_H - 0.2]]) {
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, hh, 40), pedMat);
+      ring.position.y = y - PED_H;
+      ring.castShadow = ring.receiveShadow = true;
+      ped.add(ring);
+    }
     g.add(statue, ped);
     g.position.set(Math.cos(f.angle) * FATE_D, PED_H, Math.sin(f.angle) * FATE_D);
     g.lookAt(0, PED_H, 0);
@@ -322,32 +328,45 @@ export function createCosmos() {
     const at = (x, y, z) => g.localToWorld(new THREE.Vector3(x * H, y * H, z * H));
     // her right hand is on her -x side, facing +z toward the spindle
     const arms = [
-      { shoulder: at(-0.19, 0.88, -0.04), rest: at(-0.11, 0.6, 0.2), whorl: f.right, side: -1, limb: limb(scene, white, 0.03 * H) },
-      { shoulder: at(0.19, 0.88, -0.04), rest: at(0.11, 0.6, 0.2), whorl: f.left, side: 1, limb: limb(scene, white, 0.03 * H) },
+      { shoulder: at(-0.165, 0.855, -0.05), rest: at(-0.1, 0.6, 0.2), whorl: f.right, side: -1, limb: limb(scene, white, H) },
+      { shoulder: at(0.165, 0.855, -0.05), rest: at(0.1, 0.6, 0.2), whorl: f.left, side: 1, limb: limb(scene, white, H) },
     ];
+    // elbows bend out to the side and down
+    const mid = at(0, 0.855, -0.05);
+    for (const arm of arms) arm.pole = arm.shoulder.clone().sub(mid).normalize().add(new THREE.Vector3(0, -0.45, 0)).normalize();
     const label = textSprite(f.name.toUpperCase(), `sings of ${f.sings}`);
     const out = new THREE.Vector3(Math.cos(f.angle), 0, Math.sin(f.angle));
-    label.position.copy(g.position).addScaledVector(out, PED_R + 1.2).setY(2.2);
+    label.position.copy(g.position).addScaledVector(out, 0.4).setY(PED_H + 1.2 * FATE_H); // just above her head
     scene.add(label);
     return { ...f, g, arms, label, phase: fi * 1.7 };
   });
 
-  // ---------- the prophet's high platform (617d) ----------
-  const bemaMat = stone(0x7d7466);
+  // ---------- the prophet's high pulpit (617d) ----------
+  const bemaMat = stone(0x8a8070);
   const bema = new THREE.Group();
-  const drum = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.7, BEMA_H, 16), bemaMat);
-  drum.position.y = BEMA_H / 2;
-  bema.add(drum);
-  for (let s = 0; s < 5; s++) { // a flight of steps up its side
-    const step = new THREE.Mesh(new THREE.BoxGeometry(1.1, (s + 1) * (BEMA_H / 6), 0.6), bemaMat);
-    step.position.set(2.0, ((s + 1) * (BEMA_H / 6)) / 2, 1.4 - s * 0.6);
-    bema.add(step);
+  const block = (w, h, d, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), bemaMat);
+    m.position.set(x, y, z);
+    bema.add(m);
+  };
+  block(2.9, 0.3, 2.9, 0, 0.15, 0);                    // footing
+  block(2.5, BEMA_H - 0.55, 2.5, 0, 0.3 + (BEMA_H - 0.55) / 2, 0); // die
+  block(2.8, 0.25, 2.8, 0, BEMA_H - 0.125, 0);         // cornice, the floor he stands on
+  for (let s2 = 0; s2 < 9; s2++) {                     // a flight of steps up the side
+    const rise = BEMA_H / 9;
+    block(0.9, rise * (s2 + 1), 0.34, 1.85, (rise * (s2 + 1)) / 2, 1.45 - s2 * 0.34);
   }
   bema.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
   bema.position.copy(BEMA);
-  bema.rotation.y = -0.5;
+  bema.rotation.y = -0.35;
   scene.add(bema);
-  const prophet = robedFigure({ height: 1.95, color: 0x8d8678, glow: 0.05 });
+  const prophetMat = new THREE.MeshStandardMaterial({ color: 0x9a907e, roughness: 0.85 });
+  const prophet = new THREE.Group();
+  const body = new THREE.Mesh(figurineGeometry(2.05), prophetMat);
+  const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 2.3, 8), new THREE.MeshStandardMaterial({ color: 0x4a3a28, roughness: 0.8 }));
+  staff.position.set(0.36, 1.12, 0.12);
+  prophet.add(body, staff);
+  prophet.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   prophet.position.set(BEMA.x, BEMA_H, BEMA.z);
   prophet.lookAt(0, BEMA_H, 32);
   scene.add(prophet);
@@ -468,7 +487,7 @@ export function createCosmos() {
           const r = arm.whorl ? rimR(arm.whorl) : 0;
           tmp.set(Math.cos(a) * r, RIM_Y + 0.12, Math.sin(a) * r);
           P.lerpVectors(arm.rest, tmp, reach);
-          arm.limb.set(arm.shoulder, P);
+          arm.limb.set(arm.shoulder, P, arm.pole);
         });
         f.label.material.opacity = win(p, 0.509, 0.557, 0.008);
       }
@@ -566,21 +585,37 @@ export function createCosmos() {
 
 /* ---------------- helpers ---------------- */
 
-/** An arm: a tapered limb from shoulder to hand, re-aimed every frame. */
-function limb(scene, mat, r) {
-  const arm = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.75, r, 1, 8).translate(0, 0.5, 0), mat);
-  const hand = new THREE.Mesh(new THREE.SphereGeometry(r * 1.15, 10, 8), mat);
-  arm.castShadow = hand.castShadow = true;
-  scene.add(arm, hand);
-  const d = new THREE.Vector3();
+/**
+ * An arm in two parts, re-posed every frame: a rounded shoulder, an upper arm
+ * and a forearm of fixed length meeting at an elbow, and a hand. The elbow is
+ * found by two-bone IK, bending toward `pole` (out to the side and down).
+ */
+function limb(scene, mat, h) {
+  const L1 = 0.25 * h, L2 = 0.24 * h;
+  const part = (geo) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; scene.add(m); return m; };
+  const upper = part(new THREE.CapsuleGeometry(0.034 * h, L1, 4, 12).translate(0, L1 / 2, 0));
+  const fore = part(new THREE.CapsuleGeometry(0.028 * h, L2, 4, 12).translate(0, L2 / 2, 0));
+  const shoulder = part(new THREE.SphereGeometry(0.05 * h, 16, 12));
+  const hand = part(new THREE.SphereGeometry(0.034 * h, 12, 10));
+  hand.scale.set(1, 0.6, 1.3);
+  const dir = new THREE.Vector3(), bend = new THREE.Vector3(), elbow = new THREE.Vector3(), wrist = new THREE.Vector3(), q = new THREE.Quaternion();
   return {
-    set(a, b) {
-      d.subVectors(b, a);
-      const len = d.length();
-      arm.position.copy(a);
-      arm.quaternion.setFromUnitVectors(UP, d.divideScalar(len));
-      arm.scale.set(1, len, 1);
-      hand.position.copy(b);
+    set(s, target, pole) {
+      dir.subVectors(target, s);
+      const d = Math.min(Math.max(dir.length(), Math.abs(L1 - L2) + 1e-3), L1 + L2 - 1e-3);
+      dir.normalize();
+      const along = (L1 * L1 - L2 * L2 + d * d) / (2 * d);
+      const out = Math.sqrt(Math.max(L1 * L1 - along * along, 0));
+      bend.copy(pole).addScaledVector(dir, -pole.dot(dir)).normalize();
+      elbow.copy(s).addScaledVector(dir, along).addScaledVector(bend, out);
+      wrist.copy(s).addScaledVector(dir, d);
+      shoulder.position.copy(s);
+      upper.position.copy(s);
+      upper.quaternion.setFromUnitVectors(UP, bend.subVectors(elbow, s).normalize());
+      fore.position.copy(elbow);
+      fore.quaternion.setFromUnitVectors(UP, dir.subVectors(wrist, elbow).normalize());
+      hand.position.copy(wrist);
+      hand.quaternion.copy(q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir));
     },
   };
 }
@@ -604,11 +639,15 @@ function textSprite(title, sub) {
   const g = c.getContext("2d");
   g.textAlign = "center";
   g.shadowColor = "rgba(0,0,0,0.9)"; g.shadowBlur = 12;
-  g.fillStyle = "#ece7df";
+  g.lineJoin = "round"; g.strokeStyle = "rgba(20,16,12,0.6)"; g.lineWidth = 7; // a soft dark edge, legible on bright sky
   g.font = `400 44px Marcellus, "Cormorant Garamond", Georgia, serif`;
-  g.fillText(title.split("").join(" "), 256, 70);
-  g.fillStyle = "#d2c9b8";
+  const name = title.split("").join(" ");
+  g.strokeText(name, 256, 70);
+  g.fillStyle = "#ece7df";
+  g.fillText(name, 256, 70);
   g.font = `italic 34px "Cormorant Garamond", Georgia, serif`;
+  g.strokeText(sub, 256, 125);
+  g.fillStyle = "#d2c9b8";
   g.fillText(sub, 256, 125);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;

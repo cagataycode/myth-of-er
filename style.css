@@ -57,6 +57,12 @@ body { font-family: var(--sans); font-weight: 300; }
   margin: 0; font-family: var(--serif); font-size: clamp(21px, 2.3vw, 28px); line-height: 1.45;
   text-shadow: 0 0 24px #000, 0 0 8px #000;
 }
+.beat.long p.text { font-size: clamp(18px, 1.85vw, 23px); line-height: 1.5; }
+.beat.credits { bottom: auto; top: 50%; transform: translate(-50%, -50%); background: none; }
+.beat.credits p { margin: 0; text-shadow: 0 0 12px #000; }
+.beat.credits .work { font-family: var(--serif); font-style: italic; font-size: clamp(19px, 2vw, 24px); }
+.beat.credits .translation { margin-top: 10px; font-size: 12px; letter-spacing: .3em; text-transform: uppercase; }
+.beat.credits .text-source { margin-top: 18px; font-size: 11px; letter-spacing: .2em; color: var(--dim); }
 .beat .cite {
   display: block; margin-top: 14px;
   font-size: 11px; letter-spacing: .32em; color: var(--dim); text-transform: uppercase;

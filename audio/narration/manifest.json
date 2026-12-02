@@ -2,6 +2,7 @@
   "preset": "oliver-grave",
   "voice": "Oliver Silk · slower and graver",
   "model": "eleven_multilingual_v2",
+  "version": "2026-12-02T11:48:14.926Z",
   "beats": {
     "1": "01.mp3",
     "2": "02.mp3",
